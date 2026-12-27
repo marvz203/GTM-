@@ -76,7 +76,7 @@ class App(ctk.CTk):
         self.title("GTM CLINIC")
 
         try:
-            self.iconbitmap(resource_path("Image", "GTM_logo.ico"))
+            self.iconbitmap(resource_path("Image", "LOGO.ico"))
         except Exception as e:
             print(f"Icon load error: {e}")
             
@@ -92,7 +92,7 @@ class App(ctk.CTk):
         self.sidebar.grid_columnconfigure(0, weight=1)
         self.sidebar.grid_rowconfigure(9, weight=1)
    
-        image = Image.open(resource_path("Image", "GTM logo.png"))
+        image = Image.open(resource_path("Image", "LOGO.png"))
    
         self.version_label = ctk.CTkLabel(
             self.sidebar,

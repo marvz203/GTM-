@@ -154,7 +154,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=os.path.join(project_dir, "Image", "GTM_logo.ico"),
+    icon=os.path.join(project_dir, "Image", "LOGO.ico"),
 )
 
 
