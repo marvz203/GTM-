@@ -1,0 +1,19 @@
+# Python cache
+__pycache__/
+*.pyc
+
+# PyInstaller generated files
+build/
+dist/
+
+# Generated chart images
+revenue_chart.png
+medicine_chart.png
+chart.png
+
+# Patient images
+Image/patient_*.png
+
+# Database backups
+GTM.sql
+*.db

@@ -1,4 +1,5 @@
 import customtkinter as ctk
+from paths import resource_path, user_data_path
 from datetime import datetime
 from tkcalendar import DateEntry
 from datetime import datetime
@@ -9,7 +10,6 @@ import os
 import re
 import sys
 import mysql.connector
-sys.stdout.reconfigure(encoding='utf-8')
 from customtkinter import CTkImage
 from PIL import Image
 import calendar
@@ -25,8 +25,11 @@ class FormsPage(ctk.CTkFrame):
         
         if self.data_page:
             self.data_page.refresh_table()
-        
-        base_path = r"C:\Users\acer\Desktop\psgc-master\src\data"
+            
+        if sys.stdout is not None:
+            sys.stdout.reconfigure(encoding='utf-8')
+            
+        base_path = resource_path("psgc_data")
 
         with open(os.path.join(base_path, "provinces.json"), "r", encoding="utf-8") as f:
             provinces_data = json.load(f)
@@ -211,7 +214,7 @@ class FormsPage(ctk.CTkFrame):
         clear_btn = ctk.CTkButton(btn_frame, text="Clear", width=200, height=60, font=ctk.CTkFont(size=20, weight="bold"), fg_color="#8B0000", hover_color="#a30000", command=self.clear_form)
         clear_btn.grid(row=0, column=1, padx=20)
         
-        camera_img = Image.open("camera.png")
+        camera_img = Image.open(resource_path("camera.png"))
         camera_icon = CTkImage(light_image=camera_img, dark_image=camera_img, size=(40, 40))
         picture_btn = ctk.CTkButton(btn_frame, image=camera_icon, text="", width=100, height=60, fg_color="#1cbc22", hover_color="#4cf151", command=self.open_camera)
         picture_btn.grid(row=0, column=2, padx=20)
@@ -723,18 +726,19 @@ class FormsPage(ctk.CTkFrame):
         self.cap.release()
         self.camera_window.destroy()
 
-        # Save image file to local folder
+        # Save image file to the permanent patient images folder
         import os
-        folder = r"C:\Users\acer\Desktop\One Drive FIles\GUI\Image"
-        if not os.path.exists(folder):
-            os.makedirs(folder)
+
+        folder = user_data_path("PatientImages")
 
         filename = f"patient_{datetime.now().strftime('%Y%m%d_%H%M%S')}.png"
         filepath = os.path.join(folder, filename)
-        self.current_frame.save(filepath)
 
-        # Automatically set the image_name_var
+        self.current_frame.save(filepath, format="PNG")
+
+        # Automatically set the image filename for database storage
         self.image_name_var.set(filename)
+
 
         # Show confirm popup
         self.show_confirm_popup(self.current_frame)

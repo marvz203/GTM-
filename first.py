@@ -1,4 +1,5 @@
 import customtkinter as ctk
+from paths import resource_path, user_data_path
 from login import LoginPage
 from forms import FormsPage
 from data_window import DataPage
@@ -8,7 +9,7 @@ from settings_page import SettingsPage
 from report_page import ReportPage
 from customtkinter import CTkImage
 import mysql.connector
-import os, feedparser
+import os, sys, feedparser, hashlib, re, shutil, subprocess, tempfile, zipfile
 from tkcalendar import Calendar
 import calendar
 from datetime import datetime, timedelta
@@ -24,6 +25,12 @@ import threading
 import random
 # Default appearance
 ctk.set_appearance_mode("dark")
+
+# Keep this version in sync with the executable's GitHub release tag.
+APP_VERSION = (1, 1, 0)
+APP_DISPLAY_VERSION = f"Version {APP_VERSION[0]}.{APP_VERSION[1]}"
+GITHUB_RELEASES_API = "https://api.github.com/repos/marvz203/GTM-/releases?per_page=20"
+UPDATE_EXECUTABLE_NAME = "GTM_System.exe"
 
 class App(ctk.CTk):
     def __init__(self):
@@ -69,11 +76,11 @@ class App(ctk.CTk):
         self.title("GTM CLINIC")
 
         try:
-            self.iconbitmap(r"C:\Users\acer\Desktop\One Drive FIles\GUI\Image\GTM_logo.ico")
+            self.iconbitmap(resource_path("Image", "GTM_logo.ico"))
         except Exception as e:
             print(f"Icon load error: {e}")
             
-       
+        os
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=1)
    
@@ -83,13 +90,21 @@ class App(ctk.CTk):
         self.sidebar = ctk.CTkFrame(self, width=200, corner_radius=0)
         self.sidebar.grid(row=0, column=0, sticky="nsew")
         self.sidebar.grid_columnconfigure(0, weight=1)
-        self.sidebar.grid_rowconfigure(8, weight=1)
+        self.sidebar.grid_rowconfigure(9, weight=1)
    
-        image = Image.open(r"C:\Users\acer\Desktop\One Drive FIles\GUI\Image\GTM logo.png")
+        image = Image.open(resource_path("Image", "GTM logo.png"))
    
+        self.version_label = ctk.CTkLabel(
+            self.sidebar,
+            text=APP_DISPLAY_VERSION,
+            font=ctk.CTkFont(family="Poppins", size=12),
+            text_color=("gray30", "gray70")
+        )
+        self.version_label.grid(row=0, column=0, pady=(8, 0))
+
         self.logo_image = CTkImage(light_image=image, dark_image=image, size=(200, 200))
         self.logo_label = ctk.CTkLabel( self.sidebar, image=self.logo_image, text="")
-        self.logo_label.grid(row=0, column=0, padx=0, pady=0, sticky="nsew")
+        self.logo_label.grid(row=1, column=0, padx=0, pady=0, sticky="nsew")
         # ----------------- Main Frame ----------------- #
         self.main_frame = ctk.CTkFrame(self, corner_radius=10)
         self.main_frame.grid(row=0, column=1, padx=20, pady=20, sticky="nsew")
@@ -103,34 +118,37 @@ class App(ctk.CTk):
         
         # ----------------- Sidebar Buttons ----------------- #
         self.home_btn = ctk.CTkButton( self.sidebar, text=" 🏠  Home", command=lambda: self.show_page("Home"), **self.sidebar_btn_style )
-        self.home_btn.grid(row=1, column=0, sticky="ew")
+        self.home_btn.grid(row=2, column=0, sticky="ew")
 
         self.forms_btn = ctk.CTkButton( self.sidebar, text="📝 Forms", command=lambda: self.show_page("Forms"), **self.sidebar_btn_style )
-        self.forms_btn.grid(row=2, column=0, sticky="ew")
+        self.forms_btn.grid(row=3, column=0, sticky="ew")
 
         self.data_btn = ctk.CTkButton( self.sidebar, text="📊 Data Patient", command=lambda: self.show_page("User_Data"), **self.sidebar_btn_style )
-        self.data_btn.grid(row=3, column=0, sticky="ew")
+        self.data_btn.grid(row=4, column=0, sticky="ew")
 
         self.medicine_btn = ctk.CTkButton( self.sidebar, text="💊 Prescription", command=lambda: self.show_page("Prescription"), **self.sidebar_btn_style )
-        self.medicine_btn.grid(row=4, column=0, sticky="ew")
+        self.medicine_btn.grid(row=5, column=0, sticky="ew")
 
         self.medicine_only_btn = ctk.CTkButton(self.sidebar,text="💊 Medicine",command=lambda: self.show_page("Medicine"),**self.sidebar_btn_style )
-        self.medicine_only_btn.grid(row=5, column=0, sticky="ew")
+        self.medicine_only_btn.grid(row=6, column=0, sticky="ew")
         
         self.report_btn = ctk.CTkButton( self.sidebar, text="📊 Report & Analytics", command=lambda: self.show_page("Report"), **self.sidebar_btn_style )
-        self.report_btn.grid(row=6, column=0, sticky="ew")  
+        self.report_btn.grid(row=7, column=0, sticky="ew")  
 
         # ----------------- Simple Theme Button ----------------- #
         self.is_dark_mode = ctk.get_appearance_mode() == "Dark"
 
         self.theme_btn = ctk.CTkButton( self.sidebar, text=self.get_next_theme_text(), command=self.toggle_theme_simple, width=200, height=50, corner_radius=0, anchor="w", fg_color="transparent", text_color=("black", "white"), hover_color="#1f6aa5", font=self.sidebar_btn_font, )
-        self.theme_btn.grid(row=7, column=0, sticky="ew")
+        self.theme_btn.grid(row=8, column=0, sticky="ew")
         
         self.logout_btn = ctk.CTkButton( self.sidebar, text="➜] Logout", command=self.logout, width=200, height=50, corner_radius=0, anchor="w", fg_color="transparent", text_color=("black", "white"), hover_color="#aa2e2e", font=self.sidebar_btn_font )
-        self.logout_btn.grid(row=9, column=0, sticky="ew")
+        self.logout_btn.grid(row=10, column=0, sticky="ew")
         
         # Default ang Home
         self.show_page("Home")
+        if "--update-failed" in sys.argv[1:]:
+            self.after(500, self.show_update_rollback_error)
+        self.after(1500, self.check_for_updates)
     
     # ----------------- Theme Functions ----------------- #
     def get_next_theme_text(self):
@@ -145,6 +163,307 @@ class App(ctk.CTk):
         self.is_dark_mode = not self.is_dark_mode
         ctk.set_appearance_mode("Dark" if self.is_dark_mode else "Light")
         self.theme_btn.configure(text=self.get_next_theme_text())
+
+    @staticmethod
+    def parse_version(version_text):
+        match = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?", str(version_text).strip(), re.IGNORECASE)
+        if not match:
+            return None
+        return tuple(int(part) for part in match.groups())
+
+    def check_for_updates(self):
+        def check():
+            try:
+                response = requests.get(
+                    GITHUB_RELEASES_API,
+                    headers={"Accept": "application/vnd.github+json"},
+                    timeout=(5, 15)
+                )
+                response.raise_for_status()
+                releases = response.json()
+                if not isinstance(releases, list):
+                    raise ValueError("GitHub returned an invalid releases response.")
+
+                available = []
+                for release in releases:
+                    if release.get("draft"):
+                        continue
+
+                    version = self.parse_version(release.get("tag_name", ""))
+                    if version is None or version <= APP_VERSION:
+                        continue
+
+                    expected_zip_name = f"GTM_System_{release.get('tag_name', '')}.zip"
+                    assets = release.get("assets", [])
+                    asset = next(
+                        (
+                            item
+                            for preferred_name in (expected_zip_name, UPDATE_EXECUTABLE_NAME)
+                            for item in assets
+                            if item.get("name") == preferred_name
+                        ),
+                        None
+                    )
+                    digest = asset.get("digest", "") if asset else ""
+                    if (
+                        asset
+                        and re.fullmatch(r"sha256:[0-9a-fA-F]{64}", digest)
+                        and 1024 * 1024 <= asset.get("size", 0) <= 200 * 1024 * 1024
+                        and asset.get("browser_download_url", "").startswith(
+                            "https://github.com/marvz203/GTM-/releases/download/"
+                        )
+                    ):
+                        available.append((version, release, asset))
+
+                if available:
+                    version, release, asset = max(available, key=lambda item: item[0])
+                    self.after(0, self.show_update_available, version, release, asset)
+            except (requests.RequestException, ValueError, TypeError) as error:
+                self.after(0, self.show_update_check_error, error)
+
+        threading.Thread(target=check, daemon=True).start()
+
+    def show_update_check_error(self, error):
+        if not self.winfo_exists():
+            return
+        print(f"Update check failed: {error}")
+        self.version_label.configure(text=f"{APP_DISPLAY_VERSION} (update check failed)")
+
+    def show_update_available(self, version, release, asset):
+        if not self.winfo_exists():
+            return
+
+        version_text = ".".join(str(part) for part in version)
+        dialog = ctk.CTkToplevel(self)
+        dialog.title("Update Available")
+        dialog.resizable(False, False)
+        dialog.transient(self)
+        dialog.grab_set()
+        ctk.CTkLabel( dialog, text=f"There is new Version Available\n\nVersion {version_text}", font=ctk.CTkFont(size=18, weight="bold"), justify="center" ).pack(padx=30, pady=(25, 20))
+
+        buttons = ctk.CTkFrame(dialog, fg_color="transparent")
+        buttons.pack(pady=(0, 20))
+        ctk.CTkButton( buttons, text="OK", width=100, command=lambda: self.begin_update(dialog, version_text, release, asset) ).pack(side="left", padx=8)
+        ctk.CTkButton( buttons, text="Later", width=100, fg_color="gray", hover_color="#666666", command=dialog.destroy ).pack(side="left", padx=8)
+
+    def begin_update(self, dialog, version_text, release, asset):
+        dialog.destroy()
+        progress = ctk.CTkToplevel(self)
+        progress.title("Updating")
+        progress.resizable(False, False)
+        progress.transient(self)
+        progress.grab_set()
+        ctk.CTkLabel( progress, text=f"Downloading and verifying Version {version_text}...", font=ctk.CTkFont(size=15, weight="bold") ).pack(padx=30, pady=(25, 15))
+        progress_bar = ctk.CTkProgressBar(progress, mode="indeterminate", width=300)
+        progress_bar.pack(padx=30, pady=(0, 25))
+        progress_bar.start()
+
+        threading.Thread( target=self.download_and_install_update, args=(progress, release, asset), daemon=True ).start()
+
+    def download_and_install_update(self, progress, release, asset):
+        staged_path = None
+        extraction_dir = None
+        try:
+            if not getattr(sys, "frozen", False):
+                raise RuntimeError(
+                    "This app is running from Python source. Automatic updates require the "
+                    "packaged GTM_System.exe. Close this window and launch the packaged executable."
+                )
+
+            executable_path = os.path.abspath(sys.executable)
+
+            update_dir = user_data_path("updates")
+            staged_path = os.path.join(update_dir, f"{asset['name']}.download")
+            expected_digest = asset["digest"].split(":", 1)[1].lower()
+            expected_size = asset["size"]
+            hasher = hashlib.sha256()
+            received = 0
+
+            with requests.get(
+                asset["browser_download_url"],
+                stream=True,
+                headers={"Accept": "application/octet-stream"},
+                timeout=(10, 60)
+            ) as response:
+                response.raise_for_status()
+                final_url = response.url
+                if not (
+                    final_url.startswith("https://github.com/")
+                    or final_url.startswith("https://release-assets.githubusercontent.com/")
+                ):
+                    raise ValueError("The installer download redirected to an untrusted host.")
+
+                with open(staged_path, "wb") as installer:
+                    for chunk in response.iter_content(chunk_size=256 * 1024):
+                        if not chunk:
+                            continue
+                        received += len(chunk)
+                        if received > expected_size:
+                            raise ValueError("The downloaded installer is larger than the published asset.")
+                        hasher.update(chunk)
+                        installer.write(chunk)
+
+            if received != expected_size or hasher.hexdigest() != expected_digest:
+                raise ValueError("The update size or SHA-256 digest does not match the GitHub release.")
+
+            helper_path = os.path.join(update_dir, "install_update.cmd")
+            log_path = os.path.join(update_dir, "install_update.log")
+            pid = os.getpid()
+            if asset["name"].endswith(".zip"):
+                with zipfile.ZipFile(staged_path) as bundle:
+                    entries = bundle.infolist()
+                    if len(entries) > 10000 or sum(item.file_size for item in entries) > 1024 * 1024 * 1024:
+                        raise ValueError("The update archive exceeds the allowed size limits.")
+                    for item in entries:
+                        archive_name = item.filename.replace("\\", "/")
+                        if (
+                            archive_name.startswith("/")
+                            or re.match(r"^[A-Za-z]:", archive_name)
+                            or ".." in archive_name.split("/")
+                        ):
+                            raise ValueError("The update archive contains an unsafe file path.")
+
+                    extraction_dir = tempfile.mkdtemp(prefix="gtm-update-", dir=update_dir)
+                    bundle.extractall(extraction_dir)
+
+                bundle_candidates = []
+                for root, directories, files in os.walk(extraction_dir):
+                    if UPDATE_EXECUTABLE_NAME in files and "_internal" in directories:
+                        bundle_candidates.append(root)
+                if len(bundle_candidates) != 1:
+                    raise ValueError("The update archive must contain one complete GTM System application folder.")
+
+                new_bundle_dir = bundle_candidates[0]
+                with open(os.path.join(new_bundle_dir, UPDATE_EXECUTABLE_NAME), "rb") as executable:
+                    if executable.read(2) != b"MZ":
+                        raise ValueError("The update archive does not contain a valid Windows executable.")
+
+                app_dir = os.path.dirname(executable_path)
+                app_parent = os.path.dirname(app_dir)
+                app_name = os.path.basename(app_dir)
+                backup_name = f"{app_name}.update-backup-{pid}"
+                backup_dir = os.path.join(app_parent, backup_name)
+                batch_paths = [app_dir, new_bundle_dir, backup_dir, extraction_dir, staged_path, log_path]
+                batch_paths = [path.replace("%", "%%") for path in batch_paths]
+                app_dir, new_bundle_dir, backup_dir, extraction_dir, staged_path, log_path = batch_paths
+                script = (
+                    "@echo off\r\n"
+                    "setlocal\r\n"
+                    f'>"{log_path}" echo Starting bundle update\r\n'
+                    ":wait_for_app\r\n"
+                    f'tasklist /FI "PID eq {pid}" /NH | findstr /C:"{pid}" >nul\r\n'
+                    "if not errorlevel 1 (timeout /t 1 /nobreak >nul & goto wait_for_app)\r\n"
+                    f'ren "{app_dir}" "{backup_name}" >>"{log_path}" 2>&1\r\n'
+                    "if errorlevel 1 goto rename_failed\r\n"
+                    f'robocopy "{new_bundle_dir}" "{app_dir}" /E /R:2 /W:1 >>"{log_path}" 2>&1\r\n'
+                    "if errorlevel 8 goto restore_bundle\r\n"
+                    f'if not exist "{app_dir}\\{UPDATE_EXECUTABLE_NAME}" goto missing_new_executable\r\n'
+                    f'start "" "{app_dir}\\{UPDATE_EXECUTABLE_NAME}"\r\n'
+                    f'rmdir /S /Q "{backup_dir}"\r\n'
+                    f'rmdir /S /Q "{extraction_dir}"\r\n'
+                    f'del /Q "{staged_path}"\r\n'
+                    f'del /Q "{log_path}"\r\n'
+                    'del /Q "%~f0"\r\n'
+                    "exit /b 0\r\n"
+                    ":missing_new_executable\r\n"
+                    f'echo The copied bundle is missing {UPDATE_EXECUTABLE_NAME}.>>"{log_path}"\r\n'
+                    ":restore_bundle\r\n"
+                    f'if exist "{app_dir}" rmdir /S /Q "{app_dir}" >>"{log_path}" 2>&1\r\n'
+                    f'ren "{backup_dir}" "{app_name}" >>"{log_path}" 2>&1\r\n'
+                    "if errorlevel 1 echo Could not restore the previous application folder.>>\""
+                    f'{log_path}"\r\n'
+                    "goto update_failed\r\n"
+                    ":rename_failed\r\n"
+                    f'echo Could not rename the current application folder.>>"{log_path}"\r\n'
+                    ":update_failed\r\n"
+                    f'start "" "{app_dir}\\{UPDATE_EXECUTABLE_NAME}" --update-failed\r\n'
+                    f'rmdir /S /Q "{extraction_dir}"\r\n'
+                    f'del /Q "{staged_path}"\r\n'
+                    'del /Q "%~f0"\r\n'
+                )
+            else:
+                with open(staged_path, "rb") as installer:
+                    if installer.read(2) != b"MZ":
+                        raise ValueError("The downloaded file is not a valid Windows executable.")
+
+                backup_path = executable_path + ".update-backup"
+                batch_paths = [executable_path, staged_path, backup_path, log_path]
+                batch_paths = [path.replace("%", "%%") for path in batch_paths]
+                app_path, download_path, backup_path, log_path = batch_paths
+                script = (
+                    "@echo off\r\n"
+                    "setlocal\r\n"
+                    f'>"{log_path}" echo Starting executable update\r\n'
+                    ":wait_for_app\r\n"
+                    f'tasklist /FI "PID eq {pid}" /NH | findstr /C:"{pid}" >nul\r\n'
+                    "if not errorlevel 1 (timeout /t 1 /nobreak >nul & goto wait_for_app)\r\n"
+                    f'copy /Y "{app_path}" "{backup_path}" >>"{log_path}" 2>&1\r\n'
+                    "if errorlevel 1 goto update_failed\r\n"
+                    f'copy /Y "{download_path}" "{app_path}" >>"{log_path}" 2>&1\r\n'
+                    "if errorlevel 1 goto restore_backup\r\n"
+                    f'start "" "{app_path}"\r\n'
+                    f'del /Q "{download_path}"\r\n'
+                    f'del /Q "{backup_path}"\r\n'
+                    f'del /Q "{log_path}"\r\n'
+                    'del /Q "%~f0"\r\n'
+                    "exit /b 0\r\n"
+                    ":restore_backup\r\n"
+                    f'copy /Y "{backup_path}" "{app_path}" >>"{log_path}" 2>&1\r\n'
+                    ":update_failed\r\n"
+                    f'start "" "{app_path}" --update-failed\r\n'
+                    f'del /Q "{download_path}"\r\n'
+                    'del /Q "%~f0"\r\n'
+                )
+            with open(helper_path, "w", encoding="utf-8", newline="") as helper:
+                helper.write(script)
+
+            subprocess.Popen(
+                ["cmd.exe", "/c", "start", "", "/min", helper_path],
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
+            )
+            self.after(0, self.finish_update_and_exit, progress)
+        except (OSError, requests.RequestException, ValueError, KeyError, RuntimeError, zipfile.BadZipFile) as error:
+            if staged_path and os.path.exists(staged_path):
+                try:
+                    os.remove(staged_path)
+                except OSError as cleanup_error:
+                    error = RuntimeError(f"{error}\nCould not remove the temporary installer: {cleanup_error}")
+            if extraction_dir and os.path.isdir(extraction_dir):
+                try:
+                    shutil.rmtree(extraction_dir)
+                except OSError as cleanup_error:
+                    error = RuntimeError(f"{error}\nCould not remove extracted update files: {cleanup_error}")
+            self.after(0, self.show_update_install_error, progress, error)
+
+    def finish_update_and_exit(self, progress):
+        if progress.winfo_exists():
+            progress.destroy()
+        self.on_closing()
+
+    def show_update_rollback_error(self):
+        if self.winfo_exists():
+            log_path = user_data_path("updates", "install_update.log")
+            try:
+                with open(log_path, "r", encoding="utf-8", errors="replace") as log_file:
+                    details = log_file.read()[-3000:].strip()
+            except OSError as error:
+                details = f"Could not read the installer log: {error}"
+
+            message = "The update could not be installed. The previous version was restored."
+            if details:
+                message += f"\n\nInstaller details:\n{details}"
+            messagebox.showerror(
+                "Update Failed",
+                message,
+                parent=self
+            )
+
+    def show_update_install_error(self, progress, error):
+        if not self.winfo_exists():
+            return
+        if progress.winfo_exists():
+            progress.destroy()
+        messagebox.showerror("Update Failed", f"The update could not be installed:\n{error}")
         
     def logout(self):
         for widget in self.winfo_children():
@@ -164,8 +483,8 @@ class App(ctk.CTk):
         self.home_frame = ctk.CTkFrame(self.main_frame)
         frame = self.home_frame
         
-        self.up_icon = CTkImage(Image.open(r"C:\Users\acer\Desktop\One Drive FIles\GUI\Image\trend\uptrend.png"), size=(50, 50))
-        self.down_icon = CTkImage(Image.open(r"C:\Users\acer\Desktop\One Drive FIles\GUI\Image\trend\downtrend.png"), size=(50, 50))
+        self.up_icon = CTkImage(Image.open(resource_path("Image", "trend", "uptrend.png")), size=(50, 50))
+        self.down_icon = CTkImage(Image.open(resource_path("Image", "trend", "downtrend.png")), size=(50, 50))
         
         frame.grid(row=0, column=0, sticky="nsew")
         frame.grid_rowconfigure(0, weight=0)  
@@ -181,7 +500,7 @@ class App(ctk.CTk):
         profile_frame = ctk.CTkFrame(top_bar, fg_color="transparent")
         profile_frame.grid(row=0, column=1, sticky="e", padx=10)
         try:
-            avatar_img = Image.open(r"C:\Users\acer\Desktop\One Drive FIles\GUI\Image\avatar\avatar1.png")
+            avatar_img = Image.open(resource_path("Image", "avatar", "avatar1.png"))
             self.avatar = CTkImage(avatar_img, size=(40, 40))
         except:
             self.avatar = None
@@ -215,7 +534,7 @@ class App(ctk.CTk):
             hero_container = ctk.CTkFrame(left_frame, fg_color="transparent")
             hero_container.grid(row=0, column=0, sticky="n", pady=(0, 0))
 
-            hero_img = Image.open(r"C:\Users\acer\Desktop\One Drive FIles\GUI\Image\dok\dok.png")
+            hero_img = Image.open(resource_path("Image", "dok", "dok.png"))
             hero_img = hero_img.crop(hero_img.getbbox())
 
             self.hero_image = CTkImage( light_image=hero_img, dark_image=hero_img, size=(850, 400) )
@@ -313,8 +632,8 @@ class App(ctk.CTk):
         card1.pack(fill="x", padx=12, pady=8)
         
 #-------------------------- code para sa New Patients for This Month(Compare to Previous Month)----------------------
-        self.up_icon = CTkImage( light_image=Image.open(r"C:\Users\acer\Desktop\One Drive FIles\GUI\Image\trend\uptrend.png"), dark_image=Image.open(r"C:\Users\acer\Desktop\One Drive FIles\GUI\Image\trend\uptrend.png"), size=(28, 28), )
-        self.down_icon = CTkImage( light_image=Image.open(r"C:\Users\acer\Desktop\One Drive FIles\GUI\Image\trend\downtrend.png"), dark_image=Image.open(r"C:\Users\acer\Desktop\One Drive FIles\GUI\Image\trend\downtrend.png"), size=(28, 28), )
+        self.up_icon = CTkImage( light_image=Image.open(resource_path("Image", "trend", "uptrend.png")), dark_image=Image.open(resource_path("Image", "trend", "uptrend.png")), size=(28, 28), )
+        self.down_icon = CTkImage( light_image=Image.open(resource_path("Image", "trend", "downtrend.png")), dark_image=Image.open(resource_path("Image", "trend", "downtrend.png")), size=(28, 28), )
 
         query_prev_month = """ SELECT COUNT(DISTINCT CONCAT(first_name, ' ', middle_initial, ' ', last_name)) FROM patients WHERE date_of_visit >= DATE_SUB(DATE_FORMAT(CURDATE(), '%Y-%m-01'), INTERVAL 1 MONTH) AND date_of_visit < DATE_FORMAT(CURDATE(), '%Y-%m-01') """
 
@@ -479,9 +798,10 @@ class App(ctk.CTk):
                 
                 border_color = random.choice(border_colors)
                 try:
-                    img_path = os.path.join( r"C:\Users\acer\Desktop\One Drive FIles\GUI\Image", img_file )
+                    patient_image_folder = user_data_path("PatientImages")
+                    img_path = os.path.join(patient_image_folder, img_file)
                     img = make_circle_image( img_path, size=(50, 50), border_color=border_color, border_width=4 )
-                    img = CTkImage(img, size=(50, 50))
+                    img = CTkImage(light_image=img, dark_image=img, size=(58, 58))
                 except:
                     img = None
                 avatar = ctk.CTkLabel( left, image=img, text="", fg_color="transparent" )
@@ -746,10 +1066,11 @@ class App(ctk.CTk):
                 if isinstance(profile_image, bytes):
                     profile_image = profile_image.decode()
 
-                img_path = os.path.join( r"C:\Users\acer\Desktop\One Drive FIles\GUI\Image", profile_image )
+                patient_image_folder = user_data_path("PatientImages")
+                img_path = os.path.join(patient_image_folder, profile_image)
 
                 img = Image.open(img_path)
-                avatar = CTkImage(img, size=(50, 50))
+                avatar = CTkImage(light_image=img, dark_image=img, size=(50, 50))
 
                 avatar_label = ctk.CTkLabel(info_frame, image=avatar, text="")
                 avatar_label.image = avatar
@@ -810,7 +1131,7 @@ class App(ctk.CTk):
                 name, avatar = result
                 self.user_label.configure(text=name)
 
-                path = r"C:\Users\acer\Desktop\One Drive FIles\GUI\Image\avatar\\" + avatar
+                path = os.path.join(resource_path("Image", "avatar"), avatar)
 
                 img = Image.open(path)
                 self.avatar = CTkImage(img, size=(40, 40))
@@ -849,7 +1170,7 @@ class App(ctk.CTk):
         preview_label = ctk.CTkLabel(modal, text="")
         preview_label.pack(pady=10)
 
-        avatar_folder = r"C:\Users\acer\Desktop\One Drive FIles\GUI\Image\avatar"
+        avatar_folder = resource_path("Image", "avatar")
         avatars = []
         selected = {"file": None}
 

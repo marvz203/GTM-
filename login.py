@@ -9,6 +9,7 @@ from customtkinter import CTkImage
 from PIL import Image 
 from tkinter import messagebox
 import mysql.connector
+from paths import resource_path
 
 class LoginPage(ctk.CTkToplevel):
     def __init__(self, parent):
@@ -52,7 +53,7 @@ class LoginPage(ctk.CTkToplevel):
         self.left_frame.grid(row=0, column=0, sticky="nsew")
 
         try:
-            bg = Image.open(r"C:\Users\acer\Desktop\One Drive FIles\GUI\Image\LOGO.png")
+            bg = Image.open(resource_path("Image", "LOGO.png"))
             self.bg_img = CTkImage(light_image=bg, dark_image=bg, size=(500, 500))
             ctk.CTkLabel(self.left_frame, image=self.bg_img, text="").place(relwidth=1, relheight=1)
         except:

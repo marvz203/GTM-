@@ -21,6 +21,7 @@ from docx import Document
 from docx.shared import Inches, Pt
 from docx.enum.text import WD_PARAGRAPH_ALIGNMENT
 import cv2, threading
+from paths import resource_path, user_data_path
 
 
 class DataPage(ctk.CTkFrame):
@@ -75,7 +76,7 @@ class DataPage(ctk.CTkFrame):
             mode = ctk.get_appearance_mode()
             if self.search_var.get() == "" or self.search_var.get() == placeholder:
                 color = "#aaaaaa" if mode == "Dark" else "#555555"
-                self.search_entry.configure(text_color=color)
+                self.search_entry.configure(text_color=color) 
         
         def focus_in(event):
             if self.search_var.get() == placeholder:
@@ -226,7 +227,7 @@ class DataPage(ctk.CTkFrame):
         if (self.current_page + 1) * self.rows_per_page < self.total_rows:
             self.current_page += 1
             self.refresh_table()
-
+    
     # ---------------- Search ---------------- #
     def perform_search(self, event=None):
         self.search_query = self.search_var.get().strip()
@@ -427,7 +428,6 @@ class DataPage(ctk.CTkFrame):
                 if col_name == "Date of Visit":
                     value = self.format_datetime(value)
  
-
                 if col_name == "Prescription":
                     num_lines = len(value.splitlines())
                     line_height = 18  # approximate height of a text line in pixels
@@ -586,7 +586,7 @@ class DataPage(ctk.CTkFrame):
         button_frame.pack(pady=(5, 0))
 
         # ---------- Camera Button ----------
-        cam_img = Image.open("camera.png").convert("RGBA").resize((24, 24))
+        cam_img = Image.open(resource_path("camera.png")).convert("RGBA").resize((24, 24))
         cam_gray = cam_img.copy()
         pixels = cam_gray.load()
         for y in range(cam_gray.height):
@@ -621,7 +621,7 @@ class DataPage(ctk.CTkFrame):
         cam_button.bind("<Leave>", on_cam_leave)
 
         # ---------- Pen Button ----------
-        pen_img = Image.open("pen.png").convert("RGBA").resize((24, 24))
+        pen_img = Image.open(resource_path("pen.png")).convert("RGBA").resize((24, 24))
         pen_gray = pen_img.copy()
         pixels = pen_gray.load()
         for y in range(pen_gray.height):
@@ -1410,7 +1410,7 @@ class DataPage(ctk.CTkFrame):
 
         today_time = datetime.now().strftime("%Y-%m-%d | %I:%M %p")
 
-        template_path = r"C:\Users\acer\Desktop\One Drive FIles\GUI\Image\template.docx"
+        template_path = resource_path("Image", "template.docx")
         doc = Document(template_path)
 
         # Para sa A4 page
@@ -1669,7 +1669,7 @@ class DataPage(ctk.CTkFrame):
 
             # --- SAVE IMAGE TO FILE SYSTEM ---
             filename = f"patient_{patient_id}.png"
-            folder = r"C:\Users\acer\Desktop\One Drive FIles\GUI\Image"
+            folder = user_data_path("PatientImages")
             filepath = os.path.join(folder, filename)
 
             # Save circular image to disk
@@ -1721,7 +1721,7 @@ class DataPage(ctk.CTkFrame):
         cursor.close()
         conn.close()
 
-        folder = r"C:\Users\acer\Desktop\One Drive FIles\GUI\Image"
+        folder = user_data_path("PatientImages")
 
         if result and result[0]:
             filename = result[0]
@@ -1835,7 +1835,7 @@ class DataPage(ctk.CTkFrame):
 
                     # --- SAVE IMAGE TO FILE SYSTEM ---
                     filename = f"patient_{patient_id}.png"
-                    folder = r"C:\Users\acer\Desktop\One Drive FIles\GUI\Image"
+                    folder = user_data_path("PatientImages")
                     filepath = os.path.join(folder, filename)
 
                     # Save circular image to disk

@@ -1,9 +1,8 @@
-import customtkinter as ctk
+﻿import customtkinter as ctk
 from tkcalendar import DateEntry
 import tkinter as tk
 import os, sys, tempfile, platform, calendar, re
 import mysql.connector
-sys.stdout.reconfigure(encoding='utf-8')
 from customtkinter import CTkImage
 from PIL import Image
 from datetime import timedelta, datetime
@@ -19,11 +18,18 @@ import uuid
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.enum.section import WD_ORIENT
 from reportlab.lib.pagesizes import landscape, A4
+from paths import resource_path
+import io
+from reportlab.lib.utils import ImageReader
 
 class ReportPage(ctk.CTkFrame):
     def __init__(self, parent, cursor, conn):
         super().__init__(parent)
         # self.after(1000, self.force_refresh)
+        
+        if sys.stdout is not None:
+                    sys.stdout.reconfigure(encoding='utf-8')
+                    
         self.cursor = cursor
         self.conn = conn
         self.current_medicine_context = None
@@ -59,7 +65,7 @@ class ReportPage(ctk.CTkFrame):
         self.build_patients_tab()
         self.build_medicine_tab()
         self.build_revenue_tab()
- 
+    
     def force_refresh(self):
         try:
             self.load_medicine_data(datetime.now().date())
@@ -107,7 +113,7 @@ class ReportPage(ctk.CTkFrame):
 
         self.analytics_title = ctk.CTkLabel( self.analytics_frame, text="Analytics Overview", font=ctk.CTkFont(size=18, weight="bold") )
         self.analytics_title.pack(pady=(5, 5))
-        # ✅ ADD TOTAL LABEL HERE (EARLY)
+        # Add total label before the chart.
         self.total_label = ctk.CTkLabel( self.analytics_frame, text="Total Patients: 0", font=ctk.CTkFont(size=16) )
         self.total_label.pack(pady=5)
         # Chart card AFTER
@@ -122,9 +128,9 @@ class ReportPage(ctk.CTkFrame):
         
         export_frame = ctk.CTkFrame(self.analytics_frame, fg_color="transparent")
         export_frame.pack(pady=10)
-        word_icon = ctk.CTkImage(Image.open("Image/word.png"), size=(40, 40))
-        excel_icon = ctk.CTkImage(Image.open("Image/excel.png"), size=(40, 40))
-        pdf_icon = ctk.CTkImage(Image.open("Image/pdf.png"), size=(40, 40))
+        word_icon = ctk.CTkImage(Image.open(resource_path("Image", "word.png")), size=(40, 40))
+        excel_icon = ctk.CTkImage(Image.open(resource_path("Image", "excel.png")), size=(40, 40))
+        pdf_icon = ctk.CTkImage(Image.open(resource_path("Image", "pdf.png")), size=(40, 40))
         
         word_btn = ctk.CTkButton( export_frame, text="", image=word_icon, width=40 )
         word_btn.grid(row=0, column=0, padx=10)
@@ -150,11 +156,11 @@ class ReportPage(ctk.CTkFrame):
         top.grid_columnconfigure(2, weight=1)
         
         ctk.CTkLabel(top, text="Medicine Reports", font=ctk.CTkFont(size=18, weight="bold") ).grid(row=0, column=1)
-        save_icon = ctk.CTkImage(Image.open("Image/save.png"), size=(40, 40))
+        save_icon = ctk.CTkImage(Image.open(resource_path("Image", "save.png")), size=(40, 40))
         save_btn = ctk.CTkButton( top, text="", image=save_icon, width=40, fg_color="transparent", hover_color="#2a2a2a",command=self.save_medicine_report )
         save_btn.grid(row=0, column=2, sticky="e", padx=10)
 
-        history_icon = ctk.CTkImage(Image.open("Image/history.png"), size=(40, 40))
+        history_icon = ctk.CTkImage(Image.open(resource_path("Image", "history.png")), size=(40, 40))
         history_btn = ctk.CTkButton( top, text="", image=history_icon, width=40, fg_color="transparent", hover_color="#2a2a2a", command=self.open_history_modal )
         history_btn.grid(row=0, column=3, sticky="e", padx=5)
 
@@ -222,9 +228,9 @@ class ReportPage(ctk.CTkFrame):
         medicine_export_frame.pack(pady=(5, 10))
         self.medicine_chart_canvas = None
         
-        word_icon = ctk.CTkImage(Image.open("Image/word.png"), size=(40, 40))
-        excel_icon = ctk.CTkImage(Image.open("Image/excel.png"), size=(40, 40))
-        pdf_icon = ctk.CTkImage(Image.open("Image/pdf.png"), size=(40, 40))
+        word_icon = ctk.CTkImage(Image.open(resource_path("Image", "word.png")), size=(40, 40))
+        excel_icon = ctk.CTkImage(Image.open(resource_path("Image", "excel.png")), size=(40, 40))
+        pdf_icon = ctk.CTkImage(Image.open(resource_path("Image", "pdf.png")), size=(40, 40))
         
         word_btn = ctk.CTkButton( medicine_export_frame, text="", image=word_icon, width=40 )
         word_btn.grid(row=0, column=0, padx=10)
@@ -303,9 +309,9 @@ class ReportPage(ctk.CTkFrame):
         revenue_export_frame = ctk.CTkFrame(self.revenue_tab, fg_color="transparent")
         revenue_export_frame.pack(pady=10)
 
-        word_icon = ctk.CTkImage(Image.open("Image/word.png"), size=(40, 40))
-        excel_icon = ctk.CTkImage(Image.open("Image/excel.png"), size=(40, 40))
-        pdf_icon = ctk.CTkImage(Image.open("Image/pdf.png"), size=(40, 40))
+        word_icon = ctk.CTkImage(Image.open(resource_path("Image", "word.png")), size=(40, 40))
+        excel_icon = ctk.CTkImage(Image.open(resource_path("Image", "excel.png")), size=(40, 40))
+        pdf_icon = ctk.CTkImage(Image.open(resource_path("Image", "pdf.png")), size=(40, 40))
 
         word_btn = ctk.CTkButton(revenue_export_frame, text="", image=word_icon, width=40)
         word_btn.grid(row=0, column=0, padx=10)
@@ -863,7 +869,7 @@ class ReportPage(ctk.CTkFrame):
         self.report_context = { "mode": mode, "start": start, "end": end, "dates": dates, "counts": counts, "total": total }
 
         self.analytics_title.configure( text=f"Analytics Overview ({mode.title()})" )
-        # ✅ create/update total label safely
+        # Create or update the total label.
         if not hasattr(self, "total_label"):
             self.total_label = ctk.CTkLabel( self.analytics_frame, font=ctk.CTkFont(size=16) )
             self.total_label.pack(pady=5)
@@ -1327,7 +1333,7 @@ class ReportPage(ctk.CTkFrame):
         ws.title = "Revenue Report"
 
         ws["A1"] = ctx["title"]
-        ws["A2"] = f"Total Revenue: ₱{ctx['total_revenue']:,.2f}"
+        ws["A2"] = f"Total Revenue: {ctx['total_revenue']:,.2f}"
         ws["A3"] = f"Total Sold: {ctx['total_sold']}"
         ws["A4"] = f"Top Medicine: {ctx['top_medicine']}"
 
@@ -1366,7 +1372,7 @@ class ReportPage(ctk.CTkFrame):
         c.drawString(50, 550, ctx["title"])
 
         c.setFont("Helvetica", 12)
-        c.drawString(50, 520, f"Total Revenue: ₱{ctx['total_revenue']:,.2f}")
+        c.drawString(50, 520, f"Total Revenue:{ctx['total_revenue']:,.2f}")
         c.drawString(50, 500, f"Total Sold: {ctx['total_sold']}")
         c.drawString(50, 480, f"Top Medicine: {ctx['top_medicine']}")
 
@@ -1376,7 +1382,13 @@ class ReportPage(ctk.CTkFrame):
         
         for l, v in zip(ctx["labels"], ctx["values"]):
             y -= 20
-            c.drawString(50, y, f"{l} | ₱{v:,.2f}")
+            c.drawString(50, y, f"{l} | {v:,.2f}")
         
         c.save()
         self.open_file(path)
+        
+    def figure_to_png(self, fig):
+        image_buffer = io.BytesIO()
+        fig.savefig(image_buffer, format="png", dpi=150, bbox_inches="tight")
+        image_buffer.seek(0)
+        return image_buffer
